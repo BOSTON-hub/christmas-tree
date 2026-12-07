@@ -302,7 +302,10 @@ function setStatus(text, kind = "") {
   els.loadStatus.classList.toggle("is-error", kind === "error");
 }
 
+let modelLoading = false;
 async function loadHandModel() {
+  if (modelLoading || handLandmarker) return;
+  modelLoading = true;
   setStatus("正在准备手势识别…");
   const opts = (delegate) => ({
     baseOptions: { modelAssetPath: "./hand_landmarker.task", delegate },
@@ -331,10 +334,12 @@ async function loadHandModel() {
     setStatus("手势模型加载失败 · 请刷新重试或使用漫游模式", "error");
     showToast("手势模型加载失败，请刷新页面重试", 4500);
   } finally {
+    modelLoading = false;
     modelResolve?.(modelOk);
   }
 }
-loadHandModel();
+// 手势模型改为「按需加载」：只有当用户点击「开启摄像头」时才下载
+// （约 17MB 的 wasm + 模型），首屏因此只需加载树本身，打开更快。
 
 /* ============================================================
    三、手势分类
@@ -1140,6 +1145,7 @@ function enterExperience(withCamera) {
 
 async function startCamera() {
   if (stream) { enterExperience(true); startLoop(); return; }
+  if (!handLandmarker && !modelLoading) loadHandModel();
 
   // 模型未就绪时先等待，而不是静默无响应
   if (!handLandmarker) {
